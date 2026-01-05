@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Préstamos</title>
+    <style>
+        /* ESTILOS: Diseño limpio y moderno */
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .card { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); width: 100%; max-width: 450px; }
+        h2 { text-align: center; color: #333; margin-bottom: 1.5rem; }
+        .form-group { margin-bottom: 1rem; }
+        label { display: block; margin-bottom: 0.5rem; color: #666; font-size: 0.9rem; font-weight: 600; }
+        input, select { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 1rem; box-sizing: border-box; }
+        input:focus, select:focus { border-color: #007bff; outline: none; }
+        
+        /* Ocultar campos según selección */
+        .hidden { display: none; }
+
+        button { width: 100%; padding: 12px; background-color: #007bff; color: white; border: none; border-radius: 6px; font-size: 1.1rem; cursor: pointer; margin-top: 1rem; transition: background 0.3s; }
+        button:hover { background-color: #0056b3; }
+        
+        #resultado { margin-top: 1.5rem; padding: 1rem; background-color: #e9f7ef; border: 1px solid #27ae60; border-radius: 6px; display: none; text-align: center; }
+        .cuota-valor { font-size: 1.8rem; font-weight: bold; color: #27ae60; display: block; margin: 10px 0; }
+        .disclaimer { font-size: 0.75rem; color: #999; margin-top: 1rem; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Simulador de Préstamos</h2>
+    
+    <div class="form-group">
+        <label for="tipo">Tipo de Crédito</label>
+        <select id="tipo" onchange="toggleInputs()">
+            <option value="fija">Tasa Fija (Pesos)</option>
+            <option value="uva">Ajustado por UVA</option>
+            <option value="dolar">Ajustado por Dólar</option>
+        </select>
+    </div>
+
+    <div class="form-group" id="group-uva" class="hidden" style="display:none;">
+        <label for="valorUVA">Valor actual de UVA ($)</label>
+        <input type="number" id="valorUVA" step="0.01" placeholder="Ej: 980.50">
+    </div>
+
+    <div class="form-group" id="group-dolar" class="hidden" style="display:none;">
+        <label for="valorDolar">Tipo de Cambio Oficial ($)</label>
+        <input type="number" id="valorDolar" step="0.01" placeholder="Ej: 850.00">
+    </div>
+
+    <div class="form-group">
+        <label for="monto">Monto a Solicitar ($ Pesos)</label>
+        <input type="number" id="monto" placeholder="Ej: 1000000">
+    </div>
+
+    <div class="form-group">
+        <label for="plazo">Plazo (Meses)</label>
+        <input type="number" id="plazo" placeholder="Ej: 12, 24, 48">
+    </div>
+
+    <button onclick="calcular()">Calcular Cuota</button>
+
+    <div id="resultado">
+        <div>Cuota Inicial Estimada:</div>
+        <span class="cuota-valor" id="txtCuota">$ 0.00</span>
+        <div style="font-size: 0.85rem; color: #555;" id="txtDetalle"></div>
+    </div>
+    
+    <div class="disclaimer">
+        * Cálculo estimativo. Sujeto a aprobación crediticia. Las cuotas UVA y Dólar variarán según la cotización del índice.
+    </div>
+</div>
+
+<script>
+    // --- CONFIGURACIÓN DE TUS TASAS (TIR ANUAL ACTUALIZADA) ---
+    // Valores actualizados (125%, 40%, 40%):
+    const TIR_FIJA = 1.25;  // 125% Tasa Fija
+    const TIR_UVA  = 0.40;  // 40% + UVA
+    const TIR_DOLAR= 0.40;  // 40% + Dólar
+    // ----------------------------------------------------------
+
+    function toggleInputs() {
+        const tipo = document.getElementById('tipo').value;
+        document.getElementById('group-uva').style.display = (tipo === 'uva') ? 'block' : 'none';
+        document.getElementById('group-dolar').style.display = (tipo === 'dolar') ? 'block' : 'none';
+        document.getElementById('resultado').style.display = 'none';
+    }
+
+    function calcular() {
+        // Obtener valores
+        const tipo = document.getElementById('tipo').value;
+        const montoPesos = parseFloat(document.getElementById('monto').value);
+        const plazo = parseInt(document.getElementById('plazo').value);
+        const valorUVA = parseFloat(document.getElementById('valorUVA').value);
+        const valorDolar = parseFloat(document.getElementById('valorDolar').value);
+
+        // Validaciones básicas
+        if (!montoPesos || !plazo) {
+            alert("Por favor ingresa el monto y el plazo.");
+            return;
+        }
+
+        let tasaAnual = 0;
+        let capitalCalculo = 0; 
+
+        if (tipo === 'fija') {
+            tasaAnual = TIR_FIJA;
+            capitalCalculo = montoPesos;
+        } else if (tipo === 'uva') {
+            if (!valorUVA) { alert("Ingresa el valor UVA"); return; }
+            tasaAnual = TIR_UVA;
+            // Convertimos pesos a UVAs para el cálculo
+            capitalCalculo = montoPesos / valorUVA; 
+        } else if (tipo === 'dolar') {
+            if (!valorDolar) { alert("Ingresa el valor del Dólar"); return; }
+            tasaAnual = TIR_DOLAR;
+            // Convertimos pesos a Dólares para el cálculo
+            capitalCalculo = montoPesos / valorDolar;
+        }
+
+        // Fórmula Sistema Francés con conversión de Tasa Nominal/TIR a Efectiva Mensual
+        // i = (1 + TIR)^(1/12) - 1   
+        const i = Math.pow(1 + tasaAnual, 1/12) - 1;
+        
+        // Cuota = Capital * ( i * (1+i)^n ) / ( (1+i)^n - 1 )
+        const factor = Math.pow(1 + i, plazo);
+        let cuotaTecnica = capitalCalculo * ( (i * factor) / (factor - 1) );
+
+        // Resultado Final a mostrar
+        let cuotaMostrar = 0;
+        let detalle = "";
+
+        if (tipo === 'fija') {
+            cuotaMostrar = cuotaTecnica;
+            detalle = "Tasa Fija en Pesos";
+        } else if (tipo === 'uva') {
+            cuotaMostrar = cuotaTecnica * valorUVA;
+            detalle = `Cuota inicial (Equivale a ${cuotaTecnica.toFixed(2)} UVAs)`;
+        } else if (tipo === 'dolar') {
+            cuotaMostrar = cuotaTecnica * valorDolar;
+            detalle = `Cuota inicial (Equivale a USD ${cuotaTecnica.toFixed(2)})`;
+        }
+
+        // Mostrar en pantalla
+        const formatter = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
+        document.getElementById('txtCuota').innerText = formatter.format(cuotaMostrar);
+        document.getElementById('txtDetalle').innerText = detalle;
+        document.getElementById('resultado').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
